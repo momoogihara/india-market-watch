@@ -7,55 +7,146 @@ from app.rag.rerank import rerank
 from app.rag.context_builder import build_context
 from app.rag.scoring import apply_hybrid_score
 from app.services.ai_service import AIService
+from app.services.expansion import expand_query
 
+
+from app.services.redis_client import (
+    get_cache,
+    set_cache,
+    get_embedding_cache,
+    set_embedding_cache,
+)
 from sqlalchemy import text
 from app.db import engine
+from app.core.logging_config import logger
+from app.core.timer import Timer
+from app.monitoring.metrics import metrics
 
 router = APIRouter()
 
 
 class SearchRequest(BaseModel):
     query: str
+    # test_fail: bool = False   #★ ←追加
 
+#logger = logging.getLogger(__name__)
 
 @router.post("/search")
 async def search(req: SearchRequest):
-    query = req.query
+    # #★
+    # print("=== DEBUG START ===")
+    # print("query:", req.query)
+    # print("test_fail:", req.test_fail)
+    # print("=== DEBUG END ===")
+    metrics.increment_requests()
+    
+    try:
+     with Timer("Search Total"):
+        query = req.query
 
-    # 1. embedding
-    query_embedding = get_embedding(query)
+        cache_key = query.lower().strip()
+        #Cache HIT / MISS
+        cached = get_cache(cache_key)
 
-    # 2. vector search
-    vector_results = vector_search(query_embedding, top_k=10)
-    #デバッグ用
-    # for r in vector_results:
-    #    print(r["metadata"])
-    # 3. keyword search
-    keyword_results = keyword_search(query, limit=30)
+        print("CACHE CHECK")
 
-    # merge
-    results = vector_results + keyword_results
+        if cached:
+            metrics.increment_response_cache_hit()
+            logger.info("[CACHE] HIT")
+            return cached
+        
+        metrics.increment_response_cache_miss()
+        logger.info("[CACHE] MISS")
 
-    # Hybrid Score
-    results = apply_hybrid_score(results)
+        with Timer("Query Expansion"):
+           expanded_queries = expand_query(query)
 
-    # 5. deduplicate
-    results = deduplicate(results)
+        vector_results = []
+        keyword_results = []
 
-    # 6. rerank（重要）
-    results = rerank(query, results)
+        for q in expanded_queries:
 
-    # 7. context build
-    context = build_context(results)
+            try:
+               with Timer(f"Embedding: {q}"):
+                cached_embedding = get_embedding_cache(q)
 
-    # 8. LLM answer
-    answer = AIService.generate_answer(query=query, context=context)
+                if cached_embedding:
+                    logger.info(f"[EMBEDDING CACHE] HIT: {q}")
+                    metrics.increment_embedding_cache_hit()
+                    embedding = cached_embedding
+                else:
+                    logger.info(f"[EMBEDDING CACHE] MISS: {q}")
+                    metrics.increment_embedding_cache_miss()
+                    embedding = get_embedding(q)
+                    set_embedding_cache(q, embedding)
 
-    return {
-        "answer": answer,
-        "sources": results
-    }
-   
+               with Timer(f"Vector Search: {q}"):
+                v = vector_search(embedding, top_k=10)
+               
+               vector_results.extend(v)
+
+            except Exception as e:
+                logger.error(f"Vector search error: {e}")
+
+            try:
+               with Timer(f"Keyword Search: {q}"):
+                 k = keyword_search(q, limit=30)
+
+               keyword_results.extend(k)
+
+            except Exception as e:
+                logger.error(f"Keyword search error: {e}")
+
+        results = vector_results + keyword_results
+
+        try:
+            with Timer("Hybrid Score"):
+                results = apply_hybrid_score(results)
+
+            with Timer("Deduplication"):
+                results = deduplicate(results)
+
+            with Timer("Rerank"):
+                results = rerank(query, results)
+
+        except Exception as e:
+            logger.error(f"Ranking error: {e}")
+        
+        with Timer("Context Build"):
+         context = build_context(results)
+        
+        # # ★ここが「LLMの前」
+        # if req.test_fail:
+        #     print("!!! FORCE ERROR !!!")
+        #     raise Exception("Forced test error")
+        
+        try:
+         with Timer("LLM"):
+            answer = AIService.generate_answer(
+                query=query,
+                context=context
+            )
+        except Exception as e:
+            logger.error(f"LLM error: {e}")
+            answer = "Sorry, I could not generate a response."
+
+        response = {
+            "answer": answer,
+            "sources": results
+        }
+
+        set_cache(cache_key, response)
+        logger.info("[CACHE] SAVED")
+
+        return response
+
+    except Exception as e:
+        logger.error(f"Critical error in /search: {e}")
+        #raise e   # ★← 一旦これに変更
+        return {
+            "answer": "Internal error occurred.",
+            "sources": []
+        }
 
 # def keyword_search(query: str, limit: int = 10):
 #     sql = text("""
