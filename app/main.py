@@ -25,8 +25,11 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
+    # 許可先は .env の CORS_ORIGINS（カンマ区切り）で指定。ポート変更のたびにコードを直さないため
     allow_origins=[
-        "http://localhost:3000",
+        o.strip()
+        for o in os.getenv("CORS_ORIGINS", "http://localhost:3001").split(",")
+        if o.strip()
     ],
     allow_credentials=True,
     allow_methods=["*"],
