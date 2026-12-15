@@ -1,0 +1,7 @@
+# API イメージに不要なもの（フロントは別イメージ）
+frontend/
+.git/
+.env
+__pycache__/
+*.pyc
+exports/

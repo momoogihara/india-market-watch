@@ -28,6 +28,24 @@
 
 ---
 
+## 2026-12-16
+
+### EC2で画面（Next.js）まで動かす準備
+- 状況：EC2（35.78.122.59、`~/india-market-watch`）は古い版（Streamlit時代、CORS設定なし、画面なし）。ブラウザから :8000 がタイムアウト（セキュリティグループの許可IPが合っていない可能性）
+| 変更 | ファイル | 内容 |
+|---|---|---|
+| 本番構成に画面とRedisを追加 | `docker-compose.prod.yml` | frontend（3001）、redis を追加。Streamlit・DBの設定は従来のまま |
+| 画面の本番用イメージ | `frontend/Dockerfile`, `frontend/.dockerignore` | `npm run build` → `npm start`（3001） |
+| サーバー側のAPI呼び出し | `frontend/lib/api.ts`, `frontend/services/api.ts` | SSR時は `API_INTERNAL_URL`（api:8000）を使う。EC2自身から公開IPへのアクセスはSGで遮断されるため |
+| APIイメージの軽量化 | `.dockerignore` | frontend/・.git・.env をAPIイメージに含めない |
+| 設定のひな形 | `.env.example` | `PUBLIC_API_URL`, `CORS_ORIGINS`（本番用）を追記 |
+| 手順書 | `README.md` | STEP 1（ローカル）、STEP 2（EC2）を作成 |
+| 本番ビルドの型エラー修正 | `frontend/components/articles/ArticleDetailModal.tsx`, `ArticleCard.tsx` | 記事モーダルがレポート用の複製で props 不一致→`next build` 失敗。記事用に作り直し、「Read More」で開くよう接続 |
+
+- 確認結果：`next build` 成功。画面の本番イメージをDocker内で起動し、内部URL経由でダッシュボード（記事108件）が描画されることを確認
+- 次にユーザーがやること：SGに 3001 / 8000（自分のIP）を追加、EC2の `.env` に2行追記、`git pull` → `docker compose -f docker-compose.prod.yml up -d --build`
+- main への反映：プルリクエストを作成（ユーザーOK済み）
+
 ## 2026-12-15
 
 ### プロジェクト用 CLAUDE.md を作成

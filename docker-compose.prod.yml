@@ -25,6 +25,27 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+
+  # 画面（Next.js）。公開URLはビルド時に埋め込まれるため、.env の PUBLIC_API_URL を変えたら --build で作り直す
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+    restart: always
+    environment:
+      # サーバー側（SSR）からは Docker 内部のネットワークで API を呼ぶ
+      API_INTERNAL_URL: http://api:8000
+    ports:
+      - "3001:3001"
+    depends_on:
+      - api
 
   streamlit:
     build: .

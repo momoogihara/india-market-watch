@@ -12,8 +12,14 @@
   sector: string;
 };
 
+// ブラウザからは公開URL、サーバー側（SSR）からはDocker内部のURLで呼ぶ。
+// EC2ではサーバー自身から公開IPへのアクセスがセキュリティグループで遮断されるため。
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
+  typeof window === "undefined"
+    ? process.env.API_INTERNAL_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      "http://localhost:8001"
+    : process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
 
 export async function getArticles(): Promise<Article[]> {
   const res = await fetch(`${API_BASE_URL}/articles`, {

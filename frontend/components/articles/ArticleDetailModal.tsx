@@ -1,27 +1,26 @@
 "use client";
 
-type ReportDetailModalProps = {
+// 記事の詳細表示。以前はレポート用モーダルの複製で props が合わず、本番ビルドが型エラーで失敗していた
+type ArticleDetailModalProps = {
   open: boolean;
   onClose: () => void;
 
   title: string;
-  sector: string;
-  sentiment: string;
+  category: string;
+  source: string;
+  publishedAt: string;
   summary: string;
-  insights: string[];
-  createdAt: string;
 };
 
-export default function ReportDetailModal({
+export default function ArticleDetailModal({
   open,
   onClose,
   title,
-  sector,
-  sentiment,
+  category,
+  source,
+  publishedAt,
   summary,
-  insights,
-  createdAt,
-}: ReportDetailModalProps) {
+}: ArticleDetailModalProps) {
   if (!open) return null;
 
   return (
@@ -29,55 +28,30 @@ export default function ReportDetailModal({
       <div className="w-full max-w-3xl rounded-xl bg-white p-8 shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold">
-            {title}
-          </h2>
+          <h2 className="text-2xl font-bold">{title}</h2>
 
-          <button
-            onClick={onClose}
-            className="text-2xl"
-          >
+          <button onClick={onClose} className="text-2xl" aria-label="Close">
             ×
           </button>
         </div>
 
         {/* Metadata */}
-        <div className="mt-4 flex flex-wrap gap-4 text-gray-500 text-sm">
+        <div className="mt-4 flex flex-wrap gap-4 text-sm text-gray-500">
           <span>
-            <strong>Sector:</strong> {sector}
+            <strong>Sector:</strong> {category}
           </span>
-
           <span>
-            <strong>Sentiment:</strong> {sentiment}
+            <strong>Source:</strong> {source}
           </span>
-
           <span>
-            <strong>Generated:</strong> {createdAt}
+            <strong>Published:</strong> {publishedAt}
           </span>
         </div>
 
         {/* Summary */}
         <div className="mt-8">
-          <h3 className="mb-2 text-lg font-semibold">
-            Executive Summary
-          </h3>
-
-          <p className="leading-8 text-gray-700">
-            {summary}
-          </p>
-        </div>
-
-        {/* Insights */}
-        <div className="mt-8">
-          <h3 className="mb-2 text-lg font-semibold">
-            Key Insights
-          </h3>
-
-          <ul className="list-disc pl-6 space-y-2 text-gray-700">
-            {insights.map((item, index) => (
-              <li key={index}>{item}</li>
-            ))}
-          </ul>
+          <h3 className="mb-2 text-lg font-semibold">Summary</h3>
+          <p className="leading-8 text-gray-700">{summary}</p>
         </div>
 
         {/* Footer */}
