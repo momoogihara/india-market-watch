@@ -14,9 +14,27 @@ from app.api.document import router as document_router
 
 from app.api.sync import router as sync_router
 from app.api.search import router as search_router
+from app.api.metrics import router as metrics_router
 
+from app.core.logging_config import logger
+from app.core.timer import Timer
+
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    # 許可先は .env の CORS_ORIGINS（カンマ区切り）で指定。ポート変更のたびにコードを直さないため
+    allow_origins=[
+        o.strip()
+        for o in os.getenv("CORS_ORIGINS", "http://localhost:3001").split(",")
+        if o.strip()
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("startup")
 def startup():
@@ -30,6 +48,10 @@ app.include_router(chat_router)
 app.include_router(document_router)
 app.include_router(sync_router)
 app.include_router(search_router)
+app.include_router(metrics_router)
+
+logger.info("Application started")
+
 
 @app.get("/")
 def root():

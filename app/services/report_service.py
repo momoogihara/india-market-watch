@@ -133,13 +133,47 @@ def get_top_sectors(db):
 
     return ranking
 #AI市場サマリー生成機能DAY17
+# def get_market_snapshot(db):
+
+#     return {
+#         "trends": generate_market_trend(db),
+#         "ranking": get_top_sectors(db)
+#     }
+
+#from app.models.article import Article
+
+
+# =========================
+# Dashboard KPI
+# =========================
 def get_market_snapshot(db):
 
-    return {
-        "trends": generate_market_trend(db),
-        "ranking": get_top_sectors(db)
-    }
+    total_articles = db.query(Article).count()
 
+    bullish = (
+        db.query(Article)
+        .filter(Article.sentiment == "Bullish")
+        .count()
+    )
+
+    bearish = (
+        db.query(Article)
+        .filter(Article.sentiment == "Bearish")
+        .count()
+    )
+
+    neutral = (
+        db.query(Article)
+        .filter(Article.sentiment == "Neutral")
+        .count()
+    )
+
+    return {
+        "total_articles": total_articles,
+        "bullish": bullish,
+        "bearish": bearish,
+        "neutral": neutral,
+    }
 def generate_ai_market_report(db):
 
     snapshot = get_market_snapshot(db)
