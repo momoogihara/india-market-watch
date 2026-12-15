@@ -19,7 +19,7 @@
 
 ## 未対応・今後の課題
 
-- [ ] 作業ブランチを main に反映（プルリクエスト作成→マージ）
+- [ ] EC2 を最新版で起動（SGに3001追加、`.env`に2行追記、`git pull` → prod compose 起動）
 - [ ] RSS自動取込：`app/scheduler.py` は10分ごとにログを出すだけ。`/articles/import-rss` の処理を定期実行に組み込む
 - [ ] `app/services/rss_fetcher.py` は未使用（`rss_service.py` と重複）→ 整理
 - [ ] ChromaDB のデータ（`chroma_db/`）をGit管理し続けるか検討
@@ -44,7 +44,7 @@
 
 - 確認結果：`next build` 成功。画面の本番イメージをDocker内で起動し、内部URL経由でダッシュボード（記事108件）が描画されることを確認
 - 次にユーザーがやること：SGに 3001 / 8000（自分のIP）を追加、EC2の `.env` に2行追記、`git pull` → `docker compose -f docker-compose.prod.yml up -d --build`
-- main への反映：プルリクエストを作成（ユーザーOK済み）
+- main への反映：PR #1 をマージ済み（2026-12-16、merge commit `ebdc794`）
 
 ## 2026-12-15
 
